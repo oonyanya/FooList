@@ -447,10 +447,31 @@ namespace FooProject.Collection.DataStore
         /// <remarks>ファイルの終端に達したために何も読み取らなかった場合、IsEOFが真に設定される</remarks>
         public OnLoadAsyncResult<IEnumerable<char>> Load(int count)
         {
+            char[] temp_buffer_writer = ArrayPool<char>.Shared.Rent(count);
+
+            try
+            {
+                var result = this.Load(count, temp_buffer_writer.AsSpan());
+                return new OnLoadAsyncResult<IEnumerable<char>>(temp_buffer_writer.ToArray().Take(result.totalConvertedChars), result.index, result.totalConvertedBytes);
+            }
+            finally
+            {
+                //返却しないとメモリーリークする
+                ArrayPool<char>.Shared.Return(temp_buffer_writer);
+            }
+        }
+
+        /// <summary>
+        /// 文字を読み取る
+        /// </summary>
+        /// <param name="count">読み取る文字数</param>
+        /// <param name="writtern_span">書き込み対象のスパン</param>
+        /// <returns>読み込みを開始したときのインデックス、読み込んだバイト数、読み込んだ文字数を返す</returns>
+        /// <remarks>ファイルの終端に達したために何も読み取らなかった場合、IsEOFが真に設定される</remarks>
+        public (long index, int totalConvertedBytes, int totalConvertedChars) Load(int count, Span<char> writtern_span)
+        {
             int byte_array_len = _encoding.GetMaxByteCount(count);
             byte[] byte_array = ArrayPool<byte>.Shared.Rent(byte_array_len);
-            char[] temp_buffer_writer = ArrayPool<char>.Shared.Rent(count);
-            int read_bytes = 0;
 
             try
             {
@@ -468,7 +489,7 @@ namespace FooProject.Collection.DataStore
                     _decoder.Reset();
                     this.IsEOF = true;
                     //.NET standard 2.0以降だとfinallyに飛ぶので何もしなくていい
-                    return new OnLoadAsyncResult<IEnumerable<char>>(null, 0, 0);
+                    return (0, 0, 0);
                 }
 
                 int fetch_index = GetFetchIndexWithoutPreamble(byte_array, _encoding);
@@ -482,22 +503,29 @@ namespace FooProject.Collection.DataStore
                 bool completed;
 
 #if NET6_0_OR_GREATER
-                _decoder.Convert(byte_array.AsSpan().Slice(fetch_index, stream_read_bytes - fetch_index), temp_buffer_writer.AsSpan().Slice(0, count), false, out converted_bytes, out converted_chars, out completed);
+                _decoder.Convert(byte_array.AsSpan().Slice(fetch_index, stream_read_bytes - fetch_index), writtern_span.Slice(0, count), false, out converted_bytes, out converted_chars, out completed);
 #else
-                _decoder.Convert(byte_array, fetch_index, stream_read_bytes - fetch_index, temp_buffer_writer, 0, count, false, out converted_bytes, out converted_chars, out completed);
+                unsafe
+                {
+                    fixed(byte *read_byte_array = &byte_array[fetch_index])
+                    fixed(char *written_char_array = writtern_span.Slice(0, count))
+                    {
+                        _decoder.Convert(read_byte_array, stream_read_bytes - fetch_index, written_char_array, count, false, out converted_bytes, out converted_chars, out completed);
+                    }
+                }
 #endif
 
                 _leastLoadPostion += converted_bytes;
-                read_bytes = converted_bytes;
 
-                return new OnLoadAsyncResult<IEnumerable<char>>(temp_buffer_writer.ToArray().Take(converted_chars), index, read_bytes);
+                return (index, converted_bytes, converted_chars);
             }
             finally
             {
                 //返却しないとメモリーリークする
                 ArrayPool<byte>.Shared.Return(byte_array);
-                ArrayPool<char>.Shared.Return(temp_buffer_writer);
             }
+
         }
+
     }
 }
