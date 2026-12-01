@@ -247,71 +247,23 @@ namespace FooProject.Collection.DataStore
         public async Task<OnLoadAsyncResult<IEnumerable<char>>> LoadAsync(int count)
         {
 #if NET6_0_OR_GREATER
-            int byte_array_len = _encoding.GetMaxByteCount(count);
             PooledArrayBufferWriter<char> arrayBufferWriter = new PooledArrayBufferWriter<char>(count);
-            int leftCount = count;
 
             try
             {
-                long index = _leastLoadPostion;
-                int totalConvertedBytes = 0;
-                int totalConvertedChars = 0;
-
-                stream.Position = _leastLoadPostion;
-
-                while (leftCount > 0)
-                {
-                    var bufferResult = await _pipeReader.ReadAsync().ConfigureAwait(false);
-
-                    if (bufferResult.IsCompleted && bufferResult.Buffer.Length == 0)
-                    {
-                        _decoder.Reset();
-                        this.IsEOF = true;
-                        break;
-                    }
-
-                    var skippedReadOnlyBuffer = bufferResult.Buffer;
-
-                    if (_leastLoadPostion == 0 && _encoding.Preamble.Length > 0)
-                    {
-                        bool skipped;
-                        skippedReadOnlyBuffer = SkipPreaemble(bufferResult.Buffer, _encoding.Preamble, out skipped);
-                        if (skipped)
-                        {
-                            var preambleBufferPosition = bufferResult.Buffer.GetPosition(_encoding.Preamble.Length);
-                            _pipeReader.AdvanceTo(preambleBufferPosition);
-                            _leastLoadPostion += _encoding.Preamble.Length;
-                            index += _encoding.Preamble.Length;
-                        }
-                    }
-
-                    int converted_bytes, converted_chars;
-                    bool completed;
-                    _decoder.Convert(skippedReadOnlyBuffer.Slice(0, Math.Min(byte_array_len, skippedReadOnlyBuffer.Length)), arrayBufferWriter.GetSpan(), Math.Min(leftCount, count), false, out converted_bytes, out converted_chars, out completed);
-                    arrayBufferWriter.Advance(converted_chars);
-
-                    totalConvertedChars += converted_chars;
-                    leftCount -= converted_chars;
-
-                    _pipeReader.AdvanceTo(skippedReadOnlyBuffer.Slice(0, converted_bytes).End);
-
-                    totalConvertedBytes += converted_bytes;
-
-                    _leastLoadPostion += converted_bytes;
-
-                    stream.Position = _leastLoadPostion;
-                }
+                var result = await this.LoadAsync(count, arrayBufferWriter.GetMemory(count));
+                arrayBufferWriter.Advance(result.totalConvertedChars);
 
                 IEnumerable<char> list;
-                list = arrayBufferWriter.WrittenSpan.ToArray().Take(totalConvertedChars);
+                list = arrayBufferWriter.WrittenSpan.ToArray().Take(result.totalConvertedChars);
 
-                if (totalConvertedChars == 0)
+                if (result.totalConvertedChars == 0)
                 {
                     return new OnLoadAsyncResult<IEnumerable<char>>(null, 0, 0);
                 }
                 else
                 {
-                    return new OnLoadAsyncResult<IEnumerable<char>>(list, index, totalConvertedBytes);
+                    return new OnLoadAsyncResult<IEnumerable<char>>(list, result.index, result.totalConvertedBytes);
                 }
             }
             finally
@@ -319,9 +271,90 @@ namespace FooProject.Collection.DataStore
                 arrayBufferWriter.Dispose();
             }
 #else
+            char[] temp_buffer_writer = ArrayPool<char>.Shared.Rent(count);
+
+            try
+            {
+                var result = await this.LoadAsync(count, temp_buffer_writer.AsMemory());
+
+                return new OnLoadAsyncResult<IEnumerable<char>>(temp_buffer_writer.Take(result.totalConvertedChars), result.index, result.totalConvertedBytes);
+            }
+            finally
+            {
+                //返却しないとメモリーリークする
+                ArrayPool<char>.Shared.Return(temp_buffer_writer);
+            }
+#endif
+        }
+
+        /// <summary>
+        /// 文字を読み取る
+        /// </summary>
+        /// <param name="count">読み取る文字数</param>
+        /// <param name="written_memory">書き込み対象のメモリー</param>
+        /// <returns>読み込みを開始したときのインデックス、読み込んだバイト数、読み込んだ文字数を返す</returns>
+        /// <remarks>ファイルの終端に達したために何も読み取らなかった場合、IsEOFが真に設定される</remarks>
+        public async Task<(long index,int totalConvertedBytes, int totalConvertedChars)> LoadAsync(int count,Memory<char> written_memory)
+        {
+#if NET6_0_OR_GREATER
+            int byte_array_len = _encoding.GetMaxByteCount(count);
+            int leftCount = count;
+
+            long index = _leastLoadPostion;
+            int totalConvertedBytes = 0;
+            int totalConvertedChars = 0;
+            int writtenIndex = 0;
+
+            stream.Position = _leastLoadPostion;
+
+            while (leftCount > 0)
+            {
+                var bufferResult = await _pipeReader.ReadAsync().ConfigureAwait(false);
+
+                if (bufferResult.IsCompleted && bufferResult.Buffer.Length == 0)
+                {
+                    _decoder.Reset();
+                    this.IsEOF = true;
+                    break;
+                }
+
+                var skippedReadOnlyBuffer = bufferResult.Buffer;
+
+                if (_leastLoadPostion == 0 && _encoding.Preamble.Length > 0)
+                {
+                    bool skipped;
+                    skippedReadOnlyBuffer = SkipPreaemble(bufferResult.Buffer, _encoding.Preamble, out skipped);
+                    if (skipped)
+                    {
+                        var preambleBufferPosition = bufferResult.Buffer.GetPosition(_encoding.Preamble.Length);
+                        _pipeReader.AdvanceTo(preambleBufferPosition);
+                        _leastLoadPostion += _encoding.Preamble.Length;
+                        index += _encoding.Preamble.Length;
+                    }
+                }
+
+                int converted_bytes, converted_chars;
+                bool completed;
+                _decoder.Convert(skippedReadOnlyBuffer.Slice(0, Math.Min(byte_array_len, skippedReadOnlyBuffer.Length)), written_memory.Span.Slice(writtenIndex), Math.Min(leftCount, count), false, out converted_bytes, out converted_chars, out completed);
+
+                totalConvertedChars += converted_chars;
+                leftCount -= converted_chars;
+
+                _pipeReader.AdvanceTo(skippedReadOnlyBuffer.Slice(0, converted_bytes).End);
+
+                totalConvertedBytes += converted_bytes;
+
+                _leastLoadPostion += converted_bytes;
+
+                writtenIndex += converted_chars;
+
+                stream.Position = _leastLoadPostion;
+            }
+
+            return (index, totalConvertedBytes, totalConvertedChars);
+#else
             int byte_array_len = _encoding.GetMaxByteCount(count);
             byte[] byte_array = ArrayPool<byte>.Shared.Rent(byte_array_len);
-            char[] temp_buffer_writer = ArrayPool<char>.Shared.Rent(count);
             int read_bytes = 0;
 
             try
@@ -336,7 +369,7 @@ namespace FooProject.Collection.DataStore
                     _decoder.Reset();
                     this.IsEOF = true;
                     //.NET standard 2.0以降だとfinallyに飛ぶので何もしなくていい
-                    return new OnLoadAsyncResult<IEnumerable<char>>(null, 0, 0);
+                    return (0, 0, 0);
                 }
 
                 int fetch_index = GetFetchIndexWithoutPreamble(byte_array, _encoding);
@@ -349,18 +382,24 @@ namespace FooProject.Collection.DataStore
                 int converted_bytes, converted_chars;
                 bool completed;
 
-                _decoder.Convert(byte_array, fetch_index, stream_read_bytes - fetch_index, temp_buffer_writer, 0, count, false, out converted_bytes, out converted_chars, out completed);
+                unsafe
+                {
+                    fixed(byte *read_byte_array = &byte_array[fetch_index])
+                    fixed(char *written_char_array = written_memory.Span)
+                    {
+                        _decoder.Convert(read_byte_array, stream_read_bytes - fetch_index, written_char_array, count, false, out converted_bytes, out converted_chars, out completed);
+                    }
+                }
 
                 _leastLoadPostion += converted_bytes;
                 read_bytes = converted_bytes;
 
-                return new OnLoadAsyncResult<IEnumerable<char>>(temp_buffer_writer.ToArray().Take(converted_chars), index, read_bytes);
+                return (index, read_bytes , converted_chars);
             }
             finally
             {
                 //返却しないとメモリーリークする
                 ArrayPool<byte>.Shared.Return(byte_array);
-                ArrayPool<char>.Shared.Return(temp_buffer_writer);
             }
 #endif
         }
