@@ -17,7 +17,7 @@ namespace FooProject.Collection
         public T this[int index] { get => items[index]; set => throw new NotImplementedException(); }
 
         /// <inheritdoc/>
-        public int Count => this.items.Length;
+        public int Count { get; private set; }
 
         /// <inheritdoc/>
         public bool IsReadOnly => true;
@@ -32,6 +32,13 @@ namespace FooProject.Collection
             {
                 items = new List<T>().ToArray();
             }
+            this.Count = items.Length;
+        }
+
+        public ReadOnlyComposableList(T[] items,int actual_count)
+        {
+            this.items = items;
+            this.Count = actual_count;
         }
 
         /// <inheritdoc/>

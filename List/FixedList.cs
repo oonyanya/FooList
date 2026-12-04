@@ -32,6 +32,11 @@ namespace FooProject.Collection
             collection = new GapBuffer<T>(init_capacity,limit_capacity);
         }
 
+        public FixedList(T[] array,int actual_count)
+        {
+            collection = new GapBuffer<T>(array, actual_count);
+        }
+
         /// <inheritdoc/>
         public virtual T this[int i] { get { return collection[i]; } set { collection[i] = value; } }
 

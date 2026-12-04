@@ -98,6 +98,24 @@ namespace Slusser.Collections.Generic
 			this.MaxCapacity = max_capacity;
         }
         
+		/// <summary>
+		/// Initalize from array already filled by something.
+		/// </summary>
+		/// <param name="array">used by gap buffer</param>
+		/// <param name="actual_count">actual count in array</param>
+		public GapBuffer(T[] array,int actual_count)
+		{
+			if (actual_count > array.Length)
+				throw new ArgumentOutOfRangeException("actual_count");
+
+			this._buffer = array;
+			if(actual_count < this._buffer.Length)
+                this._gapStart = actual_count;
+			else
+	            this._gapStart = this._buffer.Length;
+			this._gapEnd = this._buffer.Length;
+		}
+
 		#endregion Constructors
 
 
