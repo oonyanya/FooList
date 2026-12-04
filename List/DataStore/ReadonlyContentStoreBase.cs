@@ -112,11 +112,8 @@ namespace FooProject.Collection.DataStore
         /// </summary>
         /// <param name="count">読み込みたい要素数</param>
         /// <returns>IPinableContainerを返す。これ以上読み取ることができない場合、nullを返す。</returns>
-        public IPinableContainer<T> Load(OnLoadAsyncResult<T> read_result)
+        public IPinableContainer<T> Load(T content,long index,int read_bytes)
         {
-            var content = read_result.Value;
-            long index = read_result.Index;
-            int read_bytes = read_result.ReadBytes;
             if (read_bytes == 0)
                 return null;
             PinableContainer<T> newpin = (PinableContainer<T>)this.CreatePinableContainer(content);
