@@ -26,7 +26,7 @@ const string insertStr = "this is a pen.this is a pen.this is a pen.this is a pe
 string replacedStr = string.Empty;
 
 Console.WriteLine("benchmark start");
-Console.WriteLine("size:" + BENCHMARK_SIZE);
+Console.WriteLine("size:" + $"{(BENCHMARK_SIZE* insertStr.Length):N0}" + "chars");
 #if DISKBASE_BUFFER
 #if FIXED_CACHE_SIZE
     var cacheSize = 128;
