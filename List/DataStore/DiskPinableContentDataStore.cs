@@ -43,18 +43,9 @@ namespace FooProject.Collection.DataStore
         ISerializeData<T> serializer;
         IAllocator emptyList = new EmptyAllocator();
         bool disposedValue = false;
-#if SAME_WRITE_AND_READ_CACHE
 #if USE_TWO_QUEUE_CACHE
         ICacheList<long, PinableContainer<T>> writebackCacheList = new TwoQueueCacheList<long, PinableContainer<T>>();
 #else
-        ICacheList<long, PinableContainer<T>> writebackCacheList = new FIFOCacheList<long, PinableContainer<T>>();
-#endif
-#else
-#if USE_TWO_QUEUE_CACHE
-        ICacheList<long, PinableContainer<T>> readCacheList = new TwoQueueCacheList<long, PinableContainer<T>>();
-#else
-        ICacheList<long, PinableContainer<T>> readCacheList = new FIFOCacheList<long, PinableContainer<T>>();
-#endif
         ICacheList<long, PinableContainer<T>> writebackCacheList = new FIFOCacheList<long, PinableContainer<T>>();
 #endif
         BinaryWriter writer;
@@ -86,47 +77,6 @@ namespace FooProject.Collection.DataStore
             this.writer = new BinaryWriter(dataStream);
             this.reader = new BinaryReader(dataStream);
             this.serializer = serializer;
-#if SAME_WRITE_AND_READ_CACHE
-#else
-            this.readCacheList.Limit = cache_limit;
-            this.readCacheList.CacheOuted += (ev) => {
-
-                var key = ev.Key;
-                var outed_item = ev.Value;
-                this.OnDispoing(outed_item.Content);
-
-                if (outed_item.IsRemoved == true)
-                    return;
-
-                if (outed_item.IsRequireWrited)
-                {
-                    var data = this.serializer.Serialize(outed_item.Content);
-
-                    int dataLength = data.Length + 4;
-                    int alignedDataLength = dataLength + PAGESIZE - (dataLength % PAGESIZE);
-
-                    if (outed_item.Info != null && alignedDataLength > outed_item.Info.AlignedLength)
-                    {
-                        this.emptyList.SetEmptyList(outed_item.Info);
-                        outed_item.Info = null;
-                    }
-
-                    if (outed_item.Info == null)
-                    {
-                        outed_item.Info = this.emptyList.GetEmptyList(alignedDataLength);
-                    }
-
-                    this.writer.BaseStream.Position = outed_item.Info.Index;
-                    this.writer.Write(data.Length);
-                    this.writer.Write(data);
-                    outed_item.IsRequireWrited = false;
-                }
-                outed_item.Content = default(T);
-
-                this.emptyList.ReleaseID(outed_item.CacheIndex);
-                outed_item.CacheIndex = PinableContainer<T>.NOTCACHED;
-            };
-#endif
             this.writebackCacheList.Limit = cache_limit;
             this.writebackCacheList.CacheOuted += (ev) => {
 
@@ -160,15 +110,9 @@ namespace FooProject.Collection.DataStore
                     this.writer.BaseStream.Position = outed_item.Info.Index;
                     this.writer.Write(data.Length);
                     this.writer.Write(data);
-                    outed_item.Content = default(T);
-                    outed_item.IsRequireWrited = false;
-                }
-                else
-                {
-                    outed_item.Content = default(T);
                 }
                 this.emptyList.ReleaseID(outed_item.CacheIndex);
-                outed_item.CacheIndex = PinableContainer<T>.NOTCACHED;
+                outed_item.ResetState();
             };
         }
 
@@ -194,16 +138,6 @@ namespace FooProject.Collection.DataStore
         /// <inheritdoc/>
         public override IEnumerable<T> ForEachAvailableContent()
         {
-#if SAME_WRITE_AND_READ_CACHE
-#else
-            foreach (var pinableContainer in this.readCacheList.ForEachValue())
-            {
-                if (pinableContainer.CacheIndex != PinableContainer<T>.NOTCACHED || pinableContainer.Content?.Equals(default(T)) == false || pinableContainer.IsRemoved == false)
-                {
-                    yield return pinableContainer.Content;
-                }
-            }
-#endif
             foreach (var pinableContainer in this.writebackCacheList.ForEachValue())
             {
                 if (pinableContainer.CacheIndex != PinableContainer<T>.NOTCACHED || pinableContainer.Content?.Equals(default(T)) == false || pinableContainer.IsRemoved == false)
@@ -223,10 +157,6 @@ namespace FooProject.Collection.DataStore
         /// <inheritdoc/>
         public override void Commit()
         {
-#if SAME_WRITE_AND_READ_CACHE
-#else
-            this.readCacheList.Flush();
-#endif
             this.writebackCacheList.Flush();
             this.writer.Flush();
         }
@@ -245,7 +175,6 @@ namespace FooProject.Collection.DataStore
             }
 
             PinableContainer<T> _;
-#if SAME_WRITE_AND_READ_CACHE
             if (this.writebackCacheList.TryGet(pinableContainer.Info.Index, out _) && pinableContainer.Content != null)
             {
                 result = new PinnedContent<T>(pinableContainer, this);
@@ -260,23 +189,6 @@ namespace FooProject.Collection.DataStore
                 this.writebackCacheList.Set(pinableContainer.CacheIndex, pinableContainer);
                 result = new PinnedContent<T>(pinableContainer, this);
             }
-#else
-            //キャッシュに存在してなかったら、読む
-            if (this.readCacheList.TryGet(pinableContainer.Info.Index, out _) && pinableContainer.Content != null)
-            {
-                result = new PinnedContent<T>(pinableContainer, this);
-            }
-            else
-            {
-                this.reader.BaseStream.Position = pinableContainer.Info.Index;
-                int count = this.reader.ReadInt32();
-                var data = this.reader.ReadBytes(count);
-                pinableContainer.Content = this.serializer.DeSerialize(data);
-                pinableContainer.CacheIndex = this.emptyList.GetID();
-                this.readCacheList.Set(pinableContainer.CacheIndex, pinableContainer);
-                result = new PinnedContent<T>(pinableContainer, this);
-            }
-#endif
 
             return true;
         }
@@ -304,27 +216,12 @@ namespace FooProject.Collection.DataStore
                 return;
             }
 
-#if SAME_WRITE_AND_READ_CACHE
             if (pinableContainer.CacheIndex == PinableContainer<T>.NOTCACHED)
             {
                 pinableContainer.CacheIndex = this.emptyList.GetID();
             }
 
             this.writebackCacheList.Set(pinableContainer.CacheIndex, pinableContainer);
-#else
-            if (this.readCacheList.TryGet(pinableContainer.CacheIndex, out _))
-                return;
-
-            if(pinableContainer.IsRequireWrited)
-            {
-                if (pinableContainer.CacheIndex == PinableContainer<T>.NOTCACHED)
-                {
-                    pinableContainer.CacheIndex = this.emptyList.GetID();
-                }
-
-                this.writebackCacheList.Set(pinableContainer.CacheIndex, pinableContainer);
-            }
-#endif
 
             return;
         }

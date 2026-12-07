@@ -25,13 +25,17 @@ namespace FooProject.Collection.DataStore
         /// </summary>
         void WriteContent();
         /// <summary>
+        /// コンテントとフラグを初期状態に戻す
+        /// </summary>
+        void ResetState();
+        /// <summary>
         /// 削除されたことを表す
         /// </summary>
-        bool IsRemoved { get; set; }
+        bool IsRemoved { get; }
         /// <summary>
         /// 書き込み要求がされたことを表す
         /// </summary>
-        bool IsRequireWrited { get; set; }
+        bool IsRequireWrited { get; }
         /// <summary>
         /// IDを指定する。IDの使い方はストアごとに違うのでストアのドキュメントを参照すること。
         /// </summary>
@@ -101,6 +105,13 @@ namespace FooProject.Collection.DataStore
             CacheIndex = NOTCACHED;
             Flags = PinableContainerFlags.None;
             ID = null;
+        }
+
+        public void ResetState()
+        {
+            Flags = PinableContainerFlags.None;
+            this.Content = default(T);
+            this.CacheIndex = PinableContainer<T>.NOTCACHED;
         }
 
         /// <inheritdoc/>
