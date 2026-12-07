@@ -100,7 +100,7 @@ while (exitflag == false)
                 {
                     var result = charReader.Load(biglist1.BlockSize);
                     var newResult = OnLoadAsyncResult<IComposableList<char>>.Create(new ReadOnlyComposableList<char>(result.Value), result);
-                    var pinableContainer = lazyLoadStore.Load(newResult);
+                    var pinableContainer = lazyLoadStore.Load(newResult.Value, newResult.Index, newResult.ReadBytes);
                     if (pinableContainer == null)
                         break;
                     biglist1.Add(pinableContainer);
@@ -115,7 +115,7 @@ while (exitflag == false)
                 {
                     var result = charReader.Load(biglist1.BlockSize);
                     var newResult = OnLoadAsyncResult<IComposableList<char>>.Create(new ReadOnlyComposableList<char>(result.Value), result);
-                    var pinableContainer = lazyLoadStore.Load(newResult);
+                    var pinableContainer = lazyLoadStore.Load(newResult.Value, newResult.Index, newResult.ReadBytes);
                     if (pinableContainer == null)
                         break;
                     biglist1.Add(pinableContainer);
@@ -328,7 +328,7 @@ while (exitflag == false)
                 {
                     var result = await charReader.LoadAsync(biglist1.BlockSize);
                     var newResult = OnLoadAsyncResult<IComposableList<char>>.Create(new ReadOnlyComposableList<char>(result.Value), result);
-                    var pinableContainer = lazyLoadStore.Load(newResult);
+                    var pinableContainer = lazyLoadStore.Load(newResult.Value, newResult.Index, newResult.ReadBytes);
                     if (pinableContainer == null)
                         return;
                     biglist1.Add(pinableContainer);
@@ -345,7 +345,7 @@ while (exitflag == false)
                 {
                     var result = await charReader.LoadAsync(biglist1.BlockSize);
                     var newResult = OnLoadAsyncResult<IComposableList<char>>.Create(new ReadOnlyComposableList<char>(result.Value), result);
-                    var pinableContainer = lazyLoadStore.Load(newResult);
+                    var pinableContainer = lazyLoadStore.Load(newResult.Value, newResult.Index, newResult.ReadBytes);
                     if (pinableContainer == null)
                         break;
                     biglist1.Add(pinableContainer);

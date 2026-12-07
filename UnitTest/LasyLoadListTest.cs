@@ -248,7 +248,7 @@ namespace UnitTest
             while (true){
                 var result = charReader.Load(loadLen);
                 var newResult = OnLoadAsyncResult<IComposableList<char>>.Create(new ReadOnlyComposableList<char>(result.Value), result);
-                var pinableContainer = lazyLoadStore.Load(newResult);
+                var pinableContainer = lazyLoadStore.Load(newResult.Value,newResult.Index,newResult.ReadBytes);
                 if (pinableContainer == null)
                     break;
                 biglist1.Add(pinableContainer);
@@ -269,7 +269,7 @@ namespace UnitTest
             {
                 var result = await charReader.LoadAsync(loadLen);
                 var newResult = OnLoadAsyncResult<IComposableList<char>>.Create(new ReadOnlyComposableList<char>(result.Value), result);
-                var pinableContainer = lazyLoadStore.Load(newResult);
+                var pinableContainer = lazyLoadStore.Load(newResult.Value,newResult.Index,newResult.ReadBytes);
                 if (pinableContainer == null)
                     break;
                 biglist1.Add(pinableContainer);
@@ -545,7 +545,7 @@ namespace UnitTest
             for (int i = 0; i < loopCount; i++)
             {
                 var result = lazyLoadStore.Load(loadLen);
-                biglist1.Add(lazyLoadStore.Load(result));
+                biglist1.Add(lazyLoadStore.Load(result.Value,result.Index,result.ReadBytes));
             }
             return biglist1;
         }
