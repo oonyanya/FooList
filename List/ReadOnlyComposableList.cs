@@ -81,6 +81,10 @@ namespace FooProject.Collection
             }
         }
 
+        public virtual void Compaction()
+        {
+        }
+
         /// <inheritdoc/>
         public IEnumerable<T> GetRange(int index, int count)
         {

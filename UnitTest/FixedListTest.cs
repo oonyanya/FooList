@@ -159,6 +159,25 @@ namespace UnitTest
         }
 
         [TestMethod]
+        public void CompactionTest()
+        {
+            var list = new FixedList<char>(100);
+            list.AddRange("1234");
+
+            var seq = list.Slice(0, list.Count);
+            Assert.AreEqual(true, seq.IsSingleSegment);
+
+            list.Insert(1, 'a');
+            seq = list.Slice(0, list.Count);
+            Assert.AreEqual(false, seq.IsSingleSegment);
+
+            list.Compaction();
+            seq = list.Slice(0, list.Count);
+            Assert.AreEqual(true, seq.IsSingleSegment);
+
+        }
+
+        [TestMethod]
         public void GrowTest()
         {
             var list = new FixedList<char>(4, 10);

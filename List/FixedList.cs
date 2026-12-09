@@ -117,6 +117,11 @@ namespace FooProject.Collection
         {
             return collection.GetEnumerator();
         }
+        
+        public virtual void Compaction()
+        {
+            collection.Compaction();
+        }
 
         /// <inheritdoc/>
         public virtual void Clear()

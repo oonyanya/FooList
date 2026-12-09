@@ -1069,11 +1069,7 @@ namespace FooProject.Collection
             var chunked_seq = new ChunkedSequence<T>();
             foreach (var item in this.GetContainer(start, length))
             {
-                using(var pin = this.CustomBuilder.DataStore.Get(item.PinableContainer))
-                {
-                    var seq = pin.Content.Slice((int)item.RelativeIndex, (int)item.Count);
-                    chunked_seq.Append(seq);
-                }
+                chunked_seq.Append(this.CustomBuilder.DataStore, item.PinableContainer, (int)item.RelativeIndex, (int)item.Count);
             }
             return chunked_seq.GetSequence();
         }

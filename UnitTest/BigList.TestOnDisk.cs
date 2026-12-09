@@ -402,6 +402,38 @@ namespace UnitTest
         }
 
         [TestMethod]
+        public void GetSequnceWithPinTest()
+        {
+            const string test_pattern = "this is a pen.this is a pen.this is a pen";
+            var memStream = new MemoryStream(1);    //正しく実行できるか調べたいだけなのでサイズはそこまでいらない
+            var (list, expected_list, dataStore) = CreateList(test_pattern, TEST_SIZE, memStream);
+
+            var seq = list.GetSeqence(0, expected_list.Length);
+
+            SequencePosition pos = seq.GetPosition(0);
+            ReadOnlyMemory<char> memory;
+            seq.TryGet(ref pos, out memory, false);
+            using (var handle = memory.Pin())
+            {
+                unsafe
+                {
+                    char* p = (char*)handle.Pointer;
+                    Assert.AreEqual(expected_list[0], *p);
+                }
+            }
+
+            using (var handle = memory.Slice(1,1).Pin())
+            {
+                unsafe
+                {
+                    char* p = (char*)handle.Pointer;
+                    Assert.AreEqual(expected_list[1], *p);
+                }
+            }
+
+        }
+
+        [TestMethod]
         public void GetSeqenceTest()
         {
             const string test_pattern = "this is a pen.this is a pen.this is a pen";
@@ -419,7 +451,8 @@ namespace UnitTest
 
             Assert.AreEqual(expected_list.Length, list.Count);
 
-            var reader = new SequenceReader<char>(list.GetSeqence(0, expected_list.Length));
+            var seq = list.GetSeqence(0, expected_list.Length);
+            var reader = new SequenceReader<char>(seq);
 
             for (int i = 0; i < expected_list.Length; i++)
             {

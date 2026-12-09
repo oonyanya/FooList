@@ -76,5 +76,11 @@ namespace FooProject.Collection
         /// <param name="count"></param>
         /// <returns></returns>
         ReadOnlySequence<T> Slice(int index, int count);
+
+        /// <summary>
+        /// コンパクションを実行する
+        /// </summary>
+        /// <remarks>ReadOnlySequenceのIsSingleSegmentの値がtrueになるようにしなければならない</remarks>
+        void Compaction();
     }
 }

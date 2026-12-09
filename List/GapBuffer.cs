@@ -827,6 +827,32 @@ namespace Slusser.Collections.Generic
 			}
 		}
 
+		/// <summary>
+		/// move gap to zero index
+		/// </summary>
+		public void Compaction()
+		{
+            int start = 0;
+            if (start >= this._gapStart)
+                start += (this._gapEnd - this._gapStart);
+
+            int end = this.Count;
+            if (end >= this._gapStart)
+                end += (this._gapEnd - this._gapStart);
+
+			if (start < this._gapStart)
+			{
+				if (end < this._gapStart)
+					return;
+			}
+			else
+			{
+				return;
+			}
+            
+			this.PlaceGapStart(0);
+		}
+
 
 		// Moves the gap start to the given index
 		private void PlaceGapStart(int index)

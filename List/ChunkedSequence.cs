@@ -1,4 +1,5 @@
-﻿using System;
+﻿using FooProject.Collection.DataStore;
+using System;
 using System.Buffers;
 using System.Collections.Generic;
 using System.Linq;
@@ -14,8 +15,8 @@ namespace FooProject.Collection
 
     internal class ChunkedSequence<T>
     {
-        private ReadOnlyChunk<T> _first;
-        private ReadOnlyChunk<T> _current;
+        private IBigListSequenceSegment<T> _first;
+        private IBigListSequenceSegment<T> _current;
 
         private bool _changed;
         private ReadOnlySequence<T>? _sequence;
@@ -27,9 +28,28 @@ namespace FooProject.Collection
             _changed = false;
         }
 
-        public ChunkedSequence(ReadOnlySequence<T> sequence) : this()
+        public void Append(IPinableContainerStore<IComposableList<T>> store, IPinableContainer<IComposableList<T>> pinable, int start,int count)
         {
-            Append(sequence);
+            if(pinable.IsAvailableImmdiately)
+            {
+                using (var pin = store.Get(pinable))
+                {
+                    var seq = pin.Content.Slice(start, count);
+                    this.Append(seq);
+                }
+            }
+            else
+            {
+                if (_current == null)
+                {
+                    _first = _current = new BigListSequenceSegment<T>(store,pinable,start,count);
+                }
+                else
+                {
+                    _current = _current.Append(store, pinable, start, count);
+                }
+                _changed = true;
+            }
         }
 
         public void Append(ReadOnlySequence<T> sequence)
@@ -59,7 +79,7 @@ namespace FooProject.Collection
         {
             if (_changed)
             {
-                _sequence = new ReadOnlySequence<T>(_first, 0, _current, _current.Memory.Length);
+                _sequence = new ReadOnlySequence<T>((ReadOnlySequenceSegment<T>)_first, 0, (ReadOnlySequenceSegment<T>)_current, ((ReadOnlySequenceSegment<T>)_current).Memory.Length);
             }
             else if (_sequence == null)
             {
@@ -69,23 +89,5 @@ namespace FooProject.Collection
             return _sequence.Value;
         }
 
-        private sealed class ReadOnlyChunk<_T> : ReadOnlySequenceSegment<_T>
-        {
-            public ReadOnlyChunk(ReadOnlyMemory<_T> memory)
-            {
-                Memory = memory;
-            }
-
-            public ReadOnlyChunk<_T> Append(ReadOnlyMemory<_T> memory)
-            {
-                ReadOnlyChunk<_T> nextChunk = new ReadOnlyChunk<_T>(memory)
-                {
-                    RunningIndex = RunningIndex + Memory.Length
-                };
-
-                Next = nextChunk;
-                return nextChunk;
-            }
-        }
     }
 }
