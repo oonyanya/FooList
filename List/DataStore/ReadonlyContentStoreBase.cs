@@ -81,9 +81,9 @@ namespace FooProject.Collection.DataStore
                 if (outed_item.IsRemoved == true)
                     return;
 
-                outed_item.Content = default(T);
-                this.emptyList.ReleaseID(outed_item.CacheIndex);
-                outed_item.CacheIndex = PinableContainer<T>.NOTCACHED;
+                var old_cahce_id = outed_item.CacheIndex;
+                this.emptyList.ReleaseID(old_cahce_id);
+                outed_item.ResetState();
             };
         }
 
@@ -91,7 +91,7 @@ namespace FooProject.Collection.DataStore
         {
             foreach (var pinableContainer in this.cacheList.ForEachValue())
             {
-                if (pinableContainer.CacheIndex != PinableContainer<T>.NOTCACHED || pinableContainer.Content?.Equals(default(T)) == false)
+                if (pinableContainer.IsAvailableImmdiately)
                 {
                     yield return pinableContainer.Content;
                 }
@@ -162,13 +162,13 @@ namespace FooProject.Collection.DataStore
                     return this.SecondaryDataStore.TryGet(ipinableContainer, out result);
             }
 
-            var pinableContainer = (PinableContainer<T>)ipinableContainer;
-            if (pinableContainer.CacheIndex != PinableContainer<T>.NOTCACHED || pinableContainer.Content?.Equals(default(T)) == false)
+            if (ipinableContainer.IsAvailableImmdiately)
             {
-                result = new PinnedContent<T>(pinableContainer, this);
+                result = new PinnedContent<T>(ipinableContainer, this);
                 return true;
             }
 
+            var pinableContainer = (PinableContainer<T>)ipinableContainer;
             PinableContainer<T> _;
             //キャッシュに存在してなかったら、読む
             if (this.cacheList.TryGet(pinableContainer.Info.Index, out _) && pinableContainer.Content != null)
@@ -204,8 +204,7 @@ namespace FooProject.Collection.DataStore
             {
                 this.emptyList.ReleaseID(pinableContainer.CacheIndex);
                 pinableContainer.Info = null;
-                pinableContainer.Content = default(T);
-                pinableContainer.CacheIndex = PinableContainer<T>.NOTCACHED;
+                pinableContainer.ResetState(true);
                 return;
             }
 

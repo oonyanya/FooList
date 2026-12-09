@@ -140,7 +140,7 @@ namespace FooProject.Collection.DataStore
         {
             foreach (var pinableContainer in this.writebackCacheList.ForEachValue())
             {
-                if (pinableContainer.CacheIndex != PinableContainer<T>.NOTCACHED || pinableContainer.Content?.Equals(default(T)) == false || pinableContainer.IsRemoved == false)
+                if (pinableContainer.IsAvailableImmdiately || pinableContainer.IsRemoved == false)
                 {
                     yield return pinableContainer.Content;
                 }
@@ -167,13 +167,13 @@ namespace FooProject.Collection.DataStore
             if (ipinableContainer.IsRemoved)
                 throw new InvalidOperationException("already removed");
 
-            var pinableContainer = (PinableContainer<T>)ipinableContainer;
-            if (pinableContainer.CacheIndex != PinableContainer<T>.NOTCACHED || pinableContainer.Content?.Equals(default(T)) == false)
+            if (ipinableContainer.IsAvailableImmdiately)
             {
-                result = new PinnedContent<T>(pinableContainer, this);
+                result = new PinnedContent<T>(ipinableContainer, this);
                 return true;
             }
 
+            var pinableContainer = (PinableContainer<T>)ipinableContainer;
             PinableContainer<T> _;
             if (this.writebackCacheList.TryGet(pinableContainer.Info.Index, out _) && pinableContainer.Content != null)
             {
@@ -211,8 +211,7 @@ namespace FooProject.Collection.DataStore
                 this.OnDispoing(pinableContainer.Content);
 
                 pinableContainer.Info = null;
-                pinableContainer.Content = default(T);
-                pinableContainer.CacheIndex = PinableContainer<T>.NOTCACHED;
+                pinableContainer.ResetState(true);
                 return;
             }
 

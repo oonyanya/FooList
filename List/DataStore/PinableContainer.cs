@@ -25,9 +25,10 @@ namespace FooProject.Collection.DataStore
         /// </summary>
         void WriteContent();
         /// <summary>
-        /// コンテントとフラグを初期状態に戻す
+        /// コンテントを初期状態に戻す
         /// </summary>
-        void ResetState();
+        /// <param name="keepFlags">フラグ保持するかどうか。デフォルトは保持しない</param>
+        void ResetState(bool keepFlags = false);
         /// <summary>
         /// 削除されたことを表す
         /// </summary>
@@ -36,6 +37,10 @@ namespace FooProject.Collection.DataStore
         /// 書き込み要求がされたことを表す
         /// </summary>
         bool IsRequireWrited { get; }
+        /// <summary>
+        /// ストアが直ちに取得できるかどうかを表す
+        /// </summary>
+        bool IsAvailableImmdiately { get; }
         /// <summary>
         /// IDを指定する。IDの使い方はストアごとに違うのでストアのドキュメントを参照すること。
         /// </summary>
@@ -91,6 +96,14 @@ namespace FooProject.Collection.DataStore
             }
         }
 
+        public bool IsAvailableImmdiately
+        {
+            get
+            {
+                return this.CacheIndex != NOTCACHED || this.Content?.Equals(default(T)) == false;
+            }
+        }
+
         /// <inheritdoc/>
         public string ID { get; set; }
 
@@ -107,9 +120,10 @@ namespace FooProject.Collection.DataStore
             ID = null;
         }
 
-        public void ResetState()
+        public void ResetState(bool keepFlags = false)
         {
-            Flags = PinableContainerFlags.None;
+            if(keepFlags == false)
+                Flags = PinableContainerFlags.None;
             this.Content = default(T);
             this.CacheIndex = PinableContainer<T>.NOTCACHED;
         }
