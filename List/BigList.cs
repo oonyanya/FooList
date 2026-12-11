@@ -1063,7 +1063,7 @@ namespace FooProject.Collection
         /// <param name="start">開始インデックス</param>
         /// <param name="length">長さ</param>
         /// <returns>ReadOnlySequence</returns>
-        /// <remarks>非常に長い範囲を列挙すると列挙したものがメモリー上に残り続ける</remarks>
+        /// <remarks>変更を加えた場合、再度実行する必要があります</remarks>
         public ReadOnlySequence<T> GetSeqence(long start, long length)
         {
             var chunked_seq = new ChunkedSequence<T>();

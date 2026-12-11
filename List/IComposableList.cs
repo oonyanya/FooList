@@ -78,9 +78,9 @@ namespace FooProject.Collection
         ReadOnlySequence<T> Slice(int index, int count);
 
         /// <summary>
-        /// コンパクションを実行する
+        /// コンパクションを実行し、コレクションの内部の断片化を解消する
         /// </summary>
-        /// <remarks>ReadOnlySequenceのIsSingleSegmentの値がtrueになるようにしなければならない</remarks>
+        /// <remarks>不要な時は実行しないようにしなければならない。実行しなければいけない場合、ReadOnlySequenceのIsSingleSegmentの値がtrueになるようにしなければならない</remarks>
         void Compaction();
     }
 }

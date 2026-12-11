@@ -11,7 +11,7 @@ namespace FooProject.Collection.DataStore
     /// シリアライズを実行するためのインターフェイス
     /// </summary>
     /// <typeparam name="T">シリアライズの対象となる型</typeparam>
-    /// <remarks>BigListで内部的に使用しています。この場合、FixedListを正しく機能するようにコードを書く必要があります</remarks>
+    /// <remarks>BigListで内部的に使用しています。BigListで使用する時はDeSerializeを実行時にIComposableListインターフェイスを実装したクラスのインスタンスを構築しなければなりません。クラス構築後に挿入した場合、Compactionメソッドを実行してください。GetSeqenceなど一部メソッド動作が遅くなります。</remarks>
     /// <example>コードの書き方はEditorDemoのStringBuffer.csを参照してください</example>
     public interface ISerializeData<T>
     {
