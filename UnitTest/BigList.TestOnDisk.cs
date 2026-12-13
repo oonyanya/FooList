@@ -1,13 +1,14 @@
-﻿using System;
+﻿using FooProject.Collection;
+using FooProject.Collection.DataStore;
+using SharedDemoProgram;
+using System;
 using System.Buffers;
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
+using System.Reflection.PortableExecutable;
 using System.Text;
 using System.Threading.Tasks;
-using FooProject.Collection;
-using FooProject.Collection.DataStore;
-using SharedDemoProgram;
 
 namespace UnitTest
 {
@@ -404,31 +405,31 @@ namespace UnitTest
         [TestMethod]
         public void GetSequnceWithPinTest()
         {
-            const string test_pattern = "this is a pen.this is a pen.this is a pen";
-            var memStream = new MemoryStream(1);    //正しく実行できるか調べたいだけなのでサイズはそこまでいらない
+            const string test_pattern = "this is a pen.this is a pen.this is a pen.";
+            var memStream = new MemoryStream(TEST_SIZE);    //正しく実行できるか調べたいだけなのでサイズはそこまでいらない
             var (list, expected_list, dataStore) = CreateList(test_pattern, TEST_SIZE, memStream);
 
             var seq = list.GetSeqence(0, expected_list.Length);
 
             SequencePosition pos = seq.GetPosition(0);
-            ReadOnlyMemory<char> memory;
-            seq.TryGet(ref pos, out memory, false);
-            using (var handle = memory.Pin())
+            int i = 0;
+            for (; ; )
             {
-                unsafe
+                ReadOnlyMemory<char> memory;
+                if (seq.TryGet(ref pos, out memory, true) == false)
+                    break;
+                for(int j = 0; j < memory.Length; j++)
                 {
-                    char* p = (char*)handle.Pointer;
-                    Assert.AreEqual(expected_list[0], *p);
+                    using (var handle = memory.Slice(j, 1).Pin())
+                    {
+                        unsafe
+                        {
+                            char* p = (char*)handle.Pointer;
+                            Assert.AreEqual(expected_list[i + j], *p);
+                        }
+                    }
                 }
-            }
-
-            using (var handle = memory.Slice(1,1).Pin())
-            {
-                unsafe
-                {
-                    char* p = (char*)handle.Pointer;
-                    Assert.AreEqual(expected_list[1], *p);
-                }
+                i += memory.Length;
             }
 
         }
